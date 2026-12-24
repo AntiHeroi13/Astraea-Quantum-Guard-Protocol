@@ -12,9 +12,9 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from astraea_alpha import AstraeaCipher
+from astraea_alpha import ERRO_INTEGRIDADE, AstraeaCipher
 
-ERRO = "ERRO: Violação de integridade detetada."
+ERRO = ERRO_INTEGRIDADE
 
 
 @pytest.fixture(scope="module")
@@ -75,3 +75,53 @@ def test_pacote_incompleto_e_rejeitado(astraea):
     pacote = astraea.selar_conteudo("segredo")
     del pacote["tag"]
     assert astraea.abrir_conteudo(pacote) == ERRO
+
+
+# --- Validação de entrada (melhoria 2026-12-24) ---------------------------
+
+
+@pytest.mark.parametrize("dados", [b"bytes", 123, None, ["texto"]])
+def test_selar_exige_texto(astraea, dados):
+    with pytest.raises(TypeError):
+        astraea.selar_conteudo(dados)
+
+
+@pytest.mark.parametrize("pacote", [None, "pacote", 42, [("corpo", b"x")]])
+def test_abrir_exige_dict(astraea, pacote):
+    assert astraea.abrir_conteudo(pacote) == ERRO
+
+
+@pytest.mark.parametrize("campo", ["corpo", "selo", "nonce", "tag"])
+def test_campo_com_tipo_errado_e_rejeitado(astraea, campo):
+    pacote = astraea.selar_conteudo("segredo")
+    pacote[campo] = "não são bytes"
+    assert astraea.abrir_conteudo(pacote) == ERRO
+
+
+@pytest.mark.parametrize(
+    "campo,tamanho",
+    [("nonce", 11), ("nonce", 13), ("tag", 15), ("tag", 17), ("selo", 255)],
+)
+def test_tamanho_errado_e_rejeitado(astraea, campo, tamanho):
+    pacote = astraea.selar_conteudo("segredo")
+    pacote[campo] = pacote[campo][:tamanho].ljust(tamanho, b"\x00")
+    assert astraea.abrir_conteudo(pacote) == ERRO
+
+
+def test_bytearray_e_aceito(astraea):
+    pacote = astraea.selar_conteudo("segredo")
+    pacote = {campo: bytearray(valor) for campo, valor in pacote.items()}
+    assert astraea.abrir_conteudo(pacote) == "segredo"
+
+
+def test_key_size_invalido():
+    with pytest.raises(ValueError):
+        AstraeaCipher(key_size=1024)
+    with pytest.raises(TypeError):
+        AstraeaCipher(key_size="2048")
+
+
+def test_chave_publica_pem(astraea):
+    pem = astraea.chave_publica_pem()
+    assert pem.startswith(b"-----BEGIN PUBLIC KEY-----")
+    assert b"PRIVATE" not in pem
