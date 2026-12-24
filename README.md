@@ -79,8 +79,7 @@ pytest
 Os testes cobrem ida-e-volta (vazio, unicode, texto longo), formato do
 pacote, chave/nonce novos por mensagem, adulteração de 1 byte em
 corpo/tag/nonce/selo, chave errada, pacote incompleto/malformado, tipos
-e tamanhos inválidos e exportação da chave pública. O GitHub Actions roda
-a suíte em Python 3.11, 3.12 e 3.13 a cada push na `main` e em cada PR.
+e tamanhos inválidos e exportação da chave pública.
 
 ## 📦 Dependências
 
